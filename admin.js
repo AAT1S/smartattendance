@@ -1,5 +1,5 @@
-import { db, firebaseConfig, initializeApp, deleteApp, getAuth, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, collection, doc, getDocs, setDoc, addDoc, query, where, orderBy, limit, serverTimestamp } from "./firebase.js";
-import { $, $$, esc, ROLE, ST, todayStr, dow, fmt, byName, docs, genCode, toEmail, checkLogin, handlers, toast, head, empty, stat, ava, mountApp, guard } from "./ui.js";
+import { db, firebaseConfig, initializeApp, deleteApp, getAuth, createUserWithEmailAndPassword, signOut, sendPasswordResetEmail, collection, doc, getDocs, setDoc, addDoc, deleteDoc, query, where, orderBy, limit, serverTimestamp } from "./firebase.js";
+import { $, $$, esc, ROLE, ST, todayStr, dow, fmt, byName, docs, genCode, toEmail, checkLogin, handlers, toast, confirmBox, head, empty, stat, ava, mountApp, guard } from "./ui.js";
 import { todayView, scheduleView, reasonsView } from "./lessons.js";
 
 const me = await guard(["admin"]);
@@ -34,13 +34,14 @@ async function structure() {
   cd.docs.forEach(d => (codes[d.data().studentId] ??= []).push(d.id));
   us.docs.forEach(d => { const u = d.data(); if (u.role === "parent") (u.studentIds || []).forEach(s => parents[s] = (parents[s] || 0) + 1); });
   $("#view").innerHTML = head("Классы и ученики", `Классов: ${classes.length} · учеников: ${students.length}`) + `
-  <div class="grid2"><div class="card"><h3>Новый класс</h3><div class="form"><input id="cn" placeholder="Например, 8А"><button class="btn" data-act="addClass">Добавить</button></div></div>
+  <div class="grid2"><div class="card"><h3>Новый класс</h3><div class="form"><input id="cn" placeholder="Например, 8А"><button class="btn" data-act="addClass">Добавить</button></div>
+  <div>${classes.map(c => `<span class="chip brand" style="margin:8px 6px 0 0">${esc(c.name)}<span data-act="delClass" data-id="${c.id}" title="Удалить класс" style="margin-left:7px;cursor:pointer">✕</span></span>`).join("")}</div></div>
   <div class="card"><h3>Новый ученик</h3><div class="form"><input id="sn" placeholder="ФИО ученика"><select id="sc">${classes.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("")}</select>
   <button class="btn" data-act="addStudent">Добавить</button></div></div></div>
   <div class="card flush scroll">${students.length ? `<input class="search" id="q" placeholder="🔍 Поиск ученика"><table class="tbl"><thead><tr><th>Ученик</th><th>Класс</th><th>Код для родителя</th><th>Родителей</th><th></th></tr></thead><tbody>
   ${students.map(s => `<tr data-n="${esc(s.fullName.toLowerCase())}"><td><div class="row">${ava(s.fullName)}<b>${esc(s.fullName)}</b></div></td><td><span class="chip brand">${esc(s.className)}</span></td>
   <td>${(codes[s.id] || []).map(c => `<span class="code" title="Нажмите, чтобы скопировать" data-act="copy" data-v="${c}">${c}</span>`).join("") || '<span class="muted">—</span>'}</td>
-  <td>${parents[s.id] || 0}</td><td><button class="btn ghost sm" data-act="newCode" data-sid="${s.id}">Новый код</button></td></tr>`).join("")}</tbody></table>` : empty("🏫", "Добавьте первый класс и учеников")}</div>`;
+  <td>${parents[s.id] || 0}</td><td><button class="btn ghost sm" data-act="newCode" data-sid="${s.id}">Новый код</button> <button class="btn ghost sm" data-act="delStudent" data-sid="${s.id}">Удалить</button></td></tr>`).join("")}</tbody></table>` : empty("🏫", "Добавьте первый класс и учеников")}</div>`;
   $("#q")?.addEventListener("input", e => $$("tr[data-n]").forEach(r => r.hidden = !r.dataset.n.includes(e.target.value.trim().toLowerCase())));
 }
 handlers.addClass = async () => {
@@ -56,6 +57,21 @@ handlers.addStudent = async () => {
   toast("Ученик добавлен, код для родителя создан"); structure();
 };
 handlers.newCode = async ({sid}) => { await setDoc(doc(db, "codes", genCode()), {studentId: sid, createdAt: serverTimestamp()}); toast("Новый код создан"); structure(); };
+
+handlers.delStudent = async ({sid}) => {
+  if (!(await confirmBox("Удалить ученика и его коды?"))) return;
+  const cd = await getDocs(query(collection(db, "codes"), where("studentId", "==", sid)));
+  for (const d of cd.docs) await deleteDoc(d.ref);
+  await deleteDoc(doc(db, "students", sid));
+  toast("Ученик удалён"); structure();
+};
+handlers.delClass = async ({id}) => {
+  const st = await getDocs(query(collection(db, "students"), where("classId", "==", id)));
+  if (!st.empty) return toast("В классе есть ученики — сначала удалите их", "warn");
+  if (!(await confirmBox("Удалить класс?"))) return;
+  await deleteDoc(doc(db, "classes", id));
+  toast("Класс удалён"); structure();
+};
 
 async function users() {
   const u = docs(await getDocs(collection(db, "users"))).sort(byName);
