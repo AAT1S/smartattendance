@@ -1,10 +1,11 @@
 import { db, collection, doc, getDoc, getDocs, addDoc, updateDoc, writeBatch, query, orderBy, limit, serverTimestamp, arrayUnion } from "./firebase.js";
-import { $, esc, fmt, docs, handlers, toast, askText, chip, ava, head, empty, stat, mountApp, guard } from "./ui.js";
+import { icon } from "./icons.js";
+import { $, esc, fmt, gradeChip, docs, handlers, toast, askText, chip, ava, head, empty, stat, mountApp, guard } from "./ui.js";
 
 const me = await guard(["parent"]);
 const kids = {};
 async function kid(sid) { if (!(sid in kids)) kids[sid] = (await getDoc(doc(db, "students", sid))).data(); return kids[sid]; }
-const ICON = {A: "🔴", L: "🟡", R: "📝", G: "⭐", M: "✉️"};
+const NI = {A: "xcircle", L: "clock", R: "note", G: "star", M: "mail"}, NT = {A: "bad", L: "warn", R: "info", G: "ok", M: "brand"};
 const tm = n => n.createdAt?.toMillis() || 9e15;
 
 async function notes() {
@@ -19,11 +20,11 @@ async function notes() {
   items.sort((a, b) => tm(b) - tm(a));
   const seen = me.lastSeen || 0, unread = items.filter(n => tm(n) > seen).length;
   $("#view").innerHTML = head("Уведомления", unread ? `Новых: ${unread}` : "Сообщения школы, оценки и замечания") + (items.length ? items.map(n => `
-    <div class="note ${tm(n) > seen ? "new" : ""}"><div class="ic">${ICON[n.kind] || "🔔"}</div><div class="grow">
+    <div class="note ${tm(n) > seen ? "new" : ""}"><div class="nic t-${NT[n.kind] || "info"}">${icon(NI[n.kind] || "bell", 18)}</div><div class="grow">
     ${n.kind === "M" ? `<b>Сообщение от школы</b> <span class="muted">· ${esc(n.from)} · ${esc(kids[n.sid].fullName)}</span><div>${esc(n.text)}</div>` : `<div>${esc(n.text)}</div>`}
     <small class="muted">${n.createdAt ? n.createdAt.toDate().toLocaleString("ru-RU") : ""}</small>
     ${n.kind === "A" ? `<div><button class="btn soft sm" data-act="reason" data-sid="${n.sid}" data-date="${n.date}">Сообщить причину отсутствия</button></div>` : ""}</div></div>`).join("")
-    : empty("🔔", "Уведомлений пока нет — значит, всё хорошо"));
+    : empty("bell", "Уведомлений пока нет — значит, всё хорошо"));
   if (unread) { me.lastSeen = Date.now(); updateDoc(doc(db, "users", me.uid), {lastSeen: me.lastSeen}).catch(() => {}); }
 }
 handlers.reason = async ({sid, date}) => {
@@ -44,10 +45,10 @@ async function child() {
     const nums = rows.map(r => parseFloat(String(r.grade).replace(",", "."))).filter(n => n >= 1 && n <= 10);
     const avg = nums.length ? (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(1) : "—";
     html += `<div class="kid">${ava(k.fullName)}<div><b>${esc(k.fullName)}</b><div class="muted">${esc(k.className)} класс</div></div></div>
-    <div class="stats">${stat("✅", c.P, "присутствовал", "ok")}${stat("⏱️", c.L, "опоздал", "warn")}${stat("❌", c.A, "пропустил", "bad")}${stat("⭐", avg, "средний балл", "brand")}</div>
+    <div class="stats">${stat("check", c.P, "присутствовал", "ok")}${stat("clock", c.L, "опоздал", "warn")}${stat("xcircle", c.A, "пропустил", "bad")}${stat("star", avg, "средний балл", "brand")}</div>
     <div class="card flush scroll">${rows.length ? `<table class="tbl"><thead><tr><th>Дата</th><th>Предмет</th><th>Статус</th><th>Оценка</th><th>Замечание</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${fmt(r.date)}<span class="sub">${esc(r.start)}</span></td><td><b>${esc(r.subject)}</b>${r.topic ? `<span class="sub">Тема: ${esc(r.topic)}</span>` : ""}${r.homework ? `<span class="sub">ДЗ: ${esc(r.homework)}</span>` : ""}</td>
-    <td>${r.status ? chip(r.status) : '<span class="muted">—</span>'}</td><td>${r.grade ? `<span class="chip brand">${esc(r.grade)}</span>` : ""}</td><td>${esc(r.remark)}</td></tr>`).join("")}</tbody></table>` : empty("📋", "Записей пока нет")}</div>`;
+    <td>${r.status ? chip(r.status) : '<span class="muted">—</span>'}</td><td>${gradeChip(r.grade)}</td><td>${esc(r.remark)}</td></tr>`).join("")}</tbody></table>` : empty("clipboard", "Записей пока нет")}</div>`;
   }
   $("#view").innerHTML = html;
 }
@@ -65,4 +66,4 @@ handlers.addChild = async () => {
   me.studentIds.push(sid); toast("Ребёнок добавлен"); child();
 };
 
-mountApp({me, sub: "Кабинет родителя", tabs: [{id: "notes", icon: "🔔", label: "Уведомления"}, {id: "child", icon: "🧒", label: "Посещаемость и оценки"}], views: {notes, child}});
+mountApp({me, sub: "Кабинет родителя", tabs: [{id: "notes", icon: "bell", label: "Уведомления"}, {id: "child", icon: "child", label: "Посещаемость и оценки"}], views: {notes, child}});
