@@ -71,6 +71,13 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:var(--brand);box-
 .savebar{position:sticky;bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 30px rgba(28,37,64,.12);padding:10px 14px;margin-top:14px}
 .empty{text-align:center;color:var(--mut);padding:30px 10px}.empty div{font-size:30px;margin-bottom:4px}
 
+.srow2{padding:9px 14px;border-bottom:1px solid var(--line)}.srow2:last-child{border-bottom:0}
+.srow2 .top{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.srow2 .nm{flex:1;font-weight:500;min-width:150px}
+.srow2 .extra{display:flex;gap:8px;margin:7px 0 0 44px;align-items:center}.srow2 input{padding:6px 10px;font-size:13px}
+.gin{width:92px;flex:none}.rin{flex:1;min-width:0}.srow2 .icon-btn{flex:none}
+.lnk{cursor:pointer}.lnk:hover{color:var(--brand)}
+.sub{font-size:12px;color:var(--mut);display:block}
+@media(max-width:820px){.srow2 .extra{margin-left:0}}
 /* уведомления родителя */
 .note{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;background:#fff;border:1px solid var(--line);border-radius:var(--r);margin-bottom:8px}
 .note.new{border-left:4px solid var(--bad)}.note .ic{font-size:20px;line-height:1.2}.note .btn{margin-top:8px}
