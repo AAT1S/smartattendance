@@ -1,5 +1,6 @@
+import { icon } from "./icons.js";
 import { db, collection, query, where, orderBy, limit, getDocs, getDoc, doc, addDoc, deleteDoc, writeBatch, serverTimestamp } from "./firebase.js";
-import { $, $$, askText, esc, ST, ST_RU, DAYS, todayStr, dow, fmt, byName, docs, handlers, toast, chip, ava, head, empty, confirmBox } from "./ui.js";
+import { $, $$, askText, esc, ST, ST_RU, DAYS, todayStr, dow, fmt, byName, docs, handlers, toast, gradeTone, chip, ava, head, empty, confirmBox } from "./ui.js";
 
 let me, lessonsCache = {}, curLesson, curDate, curStudents = [], pending = {};
 let old = {marks: {}, grades: {}, remarks: {}, topic: "", homework: ""}, draft = {grades: {}, remarks: {}, topic: "", homework: ""};
@@ -19,7 +20,7 @@ export async function todayView(user) {
   $("#view").innerHTML = head("Уроки сегодня", dn) + (lessons.length ? lessons.map(l => `
     <div class="lesson" data-act="openLesson" data-id="${l.id}"><div class="time">${l.start}<small>${l.end}</small></div>
     <div class="grow"><b>${esc(l.subject)}</b><small class="muted">${esc(l.className)}${l.room ? " · каб. " + esc(l.room) : ""}${me.role === "admin" ? " · " + esc(l.teacherName) : ""}</small></div>
-    ${done.has(l.id) ? '<span class="chip ok">Отмечено</span>' : '<span class="chip warn">Не отмечено</span>'}</div>`).join("") : empty("🎉", "Сегодня уроков нет"));
+    ${done.has(l.id) ? '<span class="chip ok">Отмечено</span>' : '<span class="chip warn">Не отмечено</span>'}</div>`).join("") : empty("sun", "Сегодня уроков нет"));
 }
 
 handlers.openLesson = async ({id}) => {
@@ -32,29 +33,31 @@ handlers.openLesson = async ({id}) => {
   renderMark();
 };
 function grab() { // забираем то, что учитель уже напечатал в полях
-  $$("[data-g]").forEach(i => draft.grades[i.dataset.g] = i.value.trim());
   $$("[data-r]").forEach(i => draft.remarks[i.dataset.r] = i.value.trim());
   draft.topic = ($("#topic")?.value || "").trim(); draft.homework = ($("#hw")?.value || "").trim();
 }
 function renderMark() {
   const l = curLesson;
-  $("#view").innerHTML = `<button class="btn ghost sm" data-act="backToday" style="margin-bottom:12px">← К урокам</button>` +
+  $("#view").innerHTML = `<button class="btn ghost sm" data-act="backToday" style="margin-bottom:12px">${icon("back", 14)} К урокам</button>` +
     head(`${l.className} · ${l.subject}`, `${l.start}–${l.end}${l.room ? " · каб. " + l.room : ""} · ${fmt(curDate)}`) +
     `<div class="card"><div class="form"><input id="topic" maxlength="150" placeholder="Тема урока" value="${esc(draft.topic)}"><input id="hw" maxlength="250" placeholder="Домашнее задание" value="${esc(draft.homework)}"></div></div>
     <div class="card flush"><div class="bar"><span id="cnt" class="muted"></span><button class="btn soft sm" data-act="allP">Отметить всех «Был»</button></div>` +
     (curStudents.length ? curStudents.map(s => `<div class="srow2"><div class="top">${ava(s.fullName)}<div class="nm">${esc(s.fullName)}</div><div class="seg">
       ${Object.keys(SEG).map(k => `<button class="s-${k} ${eff(s.id) === k ? "on" : ""}" data-act="mark" data-sid="${s.id}" data-s="${k}">${SEG[k]}</button>`).join("")}</div></div>
-      <div class="extra"><input class="gin" data-g="${s.id}" list="gl" maxlength="12" placeholder="Оценка" value="${esc(draft.grades[s.id] || "")}">
+      <div class="extra"><div class="gs" title="Оценка">${[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => `<button class="g g-${gradeTone(n)} ${draft.grades[s.id] === String(n) ? "on" : ""}" data-act="grade" data-sid="${s.id}" data-g="${n}">${n}</button>`).join("")}</div>
       <input class="rin" data-r="${s.id}" maxlength="200" placeholder="Замечание или комментарий" value="${esc(draft.remarks[s.id] || "")}">
-      <button class="icon-btn" data-act="msgParent" data-sid="${s.id}" title="Написать родителям">✉️</button></div></div>`).join("")
-      : empty("👤", "В этом классе пока нет учеников")) + `</div>
-    <datalist id="gl">${["5", "4", "3", "2", "зачёт", "н/з"].map(g => `<option value="${g}">`).join("")}</datalist>
+      <button class="icon-btn" data-act="msgParent" data-sid="${s.id}" title="Написать родителям">${icon("mail", 16)}</button></div></div>`).join("")
+      : empty("user", "В этом классе пока нет учеников")) + `</div>
     <div class="savebar"><span class="muted">Родители получат уведомления: о пропусках, опозданиях, оценках и замечаниях</span><button class="btn" data-act="saveAtt">Сохранить и подтвердить</button></div>`;
   updCount();
 }
 function updCount() { $("#cnt").textContent = `Отмечено ${curStudents.filter(s => eff(s.id)).length} из ${curStudents.length}`; }
 handlers.mark = ({sid, s}, el) => { pending[sid] = s; [...el.parentElement.children].forEach(b => b.classList.toggle("on", b === el)); updCount(); };
 handlers.allP = () => { grab(); curStudents.forEach(s => { if (!eff(s.id)) pending[s.id] = "P"; }); renderMark(); };
+handlers.grade = ({sid, g}, el) => {
+  draft.grades[sid] = draft.grades[sid] === g ? "" : g;
+  [...el.parentElement.children].forEach(b => b.classList.toggle("on", b.dataset.g === draft.grades[sid]));
+};
 handlers.backToday = () => todayView(me);
 
 export async function writeToParents(user, sid, toUid, label) {
@@ -113,7 +116,7 @@ export async function scheduleView(user) {
   $("#view").innerHTML = head(me.role === "admin" ? "Расписание школы" : "Моё расписание", "Еженедельное расписание уроков") + form +
     `<div class="card flush scroll">${rows.length ? `<table class="tbl"><thead><tr><th>День</th><th>Время</th><th>Класс</th><th>Предмет</th><th>Учитель</th><th>Каб.</th>${me.role === "admin" ? "<th></th>" : ""}</tr></thead><tbody>
     ${rows.map(r => `<tr><td><span class="chip brand">${DAYS[r.weekday]}</span></td><td>${r.start}–${r.end}</td><td>${esc(r.className)}</td><td><b>${esc(r.subject)}</b></td><td>${esc(r.teacherName)}</td><td>${esc(r.room)}</td>
-    ${me.role === "admin" ? `<td><button class="btn ghost sm" data-act="delLesson" data-id="${r.id}">Удалить</button></td>` : ""}</tr>`).join("")}</tbody></table>` : empty("🗓️", "Расписание пока пустое")}</div>`;
+    ${me.role === "admin" ? `<td><button class="btn ghost sm" data-act="delLesson" data-id="${r.id}">Удалить</button></td>` : ""}</tr>`).join("")}</tbody></table>` : empty("calendar", "Расписание пока пустое")}</div>`;
 }
 handlers.addLesson = async () => {
   const subject = $("#rs").value.trim();
@@ -129,5 +132,5 @@ export async function reasonsView() {
   const r = docs(await getDocs(query(collection(db, "reasons"), orderBy("createdAt", "desc"), limit(50))));
   $("#view").innerHTML = head("Сообщения родителей", "Причины отсутствия, которые указали родители") +
     `<div class="card flush scroll">${r.length ? `<table class="tbl"><thead><tr><th>Дата</th><th>Ученик</th><th>Класс</th><th>Причина</th><th>От кого</th></tr></thead><tbody>
-    ${r.map(x => `<tr><td>${fmt(x.date)}</td><td><b>${esc(x.studentName)}</b></td><td>${esc(x.className)}</td><td>${esc(x.text)}</td><td class="muted">${esc(x.parentName)}</td></tr>`).join("")}</tbody></table>` : empty("💬", "Пока нет сообщений")}</div>`;
+    ${r.map(x => `<tr><td>${fmt(x.date)}</td><td><b>${esc(x.studentName)}</b></td><td>${esc(x.className)}</td><td>${esc(x.text)}</td><td class="muted">${esc(x.parentName)}</td></tr>`).join("")}</tbody></table>` : empty("chat", "Пока нет сообщений")}</div>`;
 }
