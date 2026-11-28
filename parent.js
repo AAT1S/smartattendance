@@ -1,22 +1,26 @@
 import { db, collection, doc, getDoc, getDocs, addDoc, updateDoc, writeBatch, query, orderBy, limit, serverTimestamp, arrayUnion } from "./firebase.js";
-import { $, esc, ST, fmt, docs, handlers, toast, askText, chip, ava, head, empty, stat, mountApp, guard } from "./ui.js";
+import { $, esc, fmt, docs, handlers, toast, askText, chip, ava, head, empty, stat, mountApp, guard } from "./ui.js";
 
 const me = await guard(["parent"]);
 const kids = {};
-async function kid(sid) { return kids[sid] ??= (await getDoc(doc(db, "students", sid))).data(); }
+async function kid(sid) { if (!(sid in kids)) kids[sid] = (await getDoc(doc(db, "students", sid))).data(); return kids[sid]; }
+const ICON = {A: "🔴", L: "🟡", R: "📝", G: "⭐", M: "✉️"};
+const tm = n => n.createdAt?.toMillis() || 9e15;
 
 async function notes() {
   const items = [];
   for (const sid of me.studentIds) {
     if (!(await kid(sid))) continue;
-    const ev = await getDocs(query(collection(db, "students", sid, "events"), orderBy("createdAt", "desc"), limit(30)));
+    const [ev, ms] = await Promise.all([getDocs(query(collection(db, "students", sid, "events"), orderBy("createdAt", "desc"), limit(30))),
+      getDocs(query(collection(db, "students", sid, "messages"), orderBy("createdAt", "desc"), limit(30)))]);
     ev.docs.forEach(d => items.push({...d.data(), sid}));
+    ms.docs.forEach(d => { const m = d.data(); if (!m.toUid || m.toUid === me.uid) items.push({kind: "M", text: m.text, from: m.fromName, createdAt: m.createdAt, sid}); });
   }
-  const ms = n => n.createdAt?.toMillis() || 9e15;
-  items.sort((a, b) => ms(b) - ms(a));
-  const seen = me.lastSeen || 0, unread = items.filter(n => ms(n) > seen).length;
-  $("#view").innerHTML = head("Уведомления", unread ? `Новых: ${unread}` : "Сообщения школы о посещаемости") + (items.length ? items.map(n => `
-    <div class="note ${ms(n) > seen ? "new" : ""}"><div class="ic">${n.kind === "A" ? "🔴" : "🟡"}</div><div class="grow"><div>${esc(n.text)}</div>
+  items.sort((a, b) => tm(b) - tm(a));
+  const seen = me.lastSeen || 0, unread = items.filter(n => tm(n) > seen).length;
+  $("#view").innerHTML = head("Уведомления", unread ? `Новых: ${unread}` : "Сообщения школы, оценки и замечания") + (items.length ? items.map(n => `
+    <div class="note ${tm(n) > seen ? "new" : ""}"><div class="ic">${ICON[n.kind] || "🔔"}</div><div class="grow">
+    ${n.kind === "M" ? `<b>Сообщение от школы</b> <span class="muted">· ${esc(n.from)} · ${esc(kids[n.sid].fullName)}</span><div>${esc(n.text)}</div>` : `<div>${esc(n.text)}</div>`}
     <small class="muted">${n.createdAt ? n.createdAt.toDate().toLocaleString("ru-RU") : ""}</small>
     ${n.kind === "A" ? `<div><button class="btn soft sm" data-act="reason" data-sid="${n.sid}" data-date="${n.date}">Сообщить причину отсутствия</button></div>` : ""}</div></div>`).join("")
     : empty("🔔", "Уведомлений пока нет — значит, всё хорошо"));
@@ -32,16 +36,18 @@ handlers.reason = async ({sid, date}) => {
 };
 
 async function child() {
-  let html = head("Посещаемость ребёнка", "История отметок по урокам") + `<div class="card"><h3>Добавить ещё одного ребёнка</h3><div class="form"><input id="ac" placeholder="Код от школы"><button class="btn" data-act="addChild">Добавить</button></div></div>`;
+  let html = head("Посещаемость и оценки", "История по урокам") + `<div class="card"><h3>Добавить ещё одного ребёнка</h3><div class="form"><input id="ac" placeholder="Код от школы"><button class="btn" data-act="addChild">Добавить</button></div></div>`;
   for (const sid of me.studentIds) {
-    const k = await kid(sid);
-    if (!k) continue;
+    const k = await kid(sid); if (!k) continue;
     const rows = docs(await getDocs(query(collection(db, "students", sid, "attendance"), orderBy("date", "desc"), limit(100))));
-    const c = {P: 0, L: 0, A: 0, E: 0}; rows.forEach(r => c[r.status]++);
+    const c = {P: 0, L: 0, A: 0, E: 0}; rows.forEach(r => { if (r.status in c) c[r.status]++; });
+    const nums = rows.map(r => parseFloat(String(r.grade).replace(",", "."))).filter(n => n >= 1 && n <= 10);
+    const avg = nums.length ? (nums.reduce((a, b) => a + b, 0) / nums.length).toFixed(1) : "—";
     html += `<div class="kid">${ava(k.fullName)}<div><b>${esc(k.fullName)}</b><div class="muted">${esc(k.className)} класс</div></div></div>
-    <div class="stats">${stat("✅", c.P, "присутствовал", "ok")}${stat("⏱️", c.L, "опоздал", "warn")}${stat("❌", c.A, "пропустил", "bad")}${stat("📄", c.E, "уважительные", "info")}</div>
-    <div class="card flush scroll">${rows.length ? `<table class="tbl"><thead><tr><th>Дата</th><th>Время</th><th>Предмет</th><th>Статус</th></tr></thead><tbody>
-    ${rows.map(r => `<tr><td>${fmt(r.date)}</td><td class="muted">${r.start}</td><td><b>${esc(r.subject)}</b></td><td>${chip(r.status)}</td></tr>`).join("")}</tbody></table>` : empty("📋", "Отметок пока нет")}</div>`;
+    <div class="stats">${stat("✅", c.P, "присутствовал", "ok")}${stat("⏱️", c.L, "опоздал", "warn")}${stat("❌", c.A, "пропустил", "bad")}${stat("⭐", avg, "средний балл", "brand")}</div>
+    <div class="card flush scroll">${rows.length ? `<table class="tbl"><thead><tr><th>Дата</th><th>Предмет</th><th>Статус</th><th>Оценка</th><th>Замечание</th></tr></thead><tbody>
+    ${rows.map(r => `<tr><td>${fmt(r.date)}<span class="sub">${esc(r.start)}</span></td><td><b>${esc(r.subject)}</b>${r.topic ? `<span class="sub">Тема: ${esc(r.topic)}</span>` : ""}${r.homework ? `<span class="sub">ДЗ: ${esc(r.homework)}</span>` : ""}</td>
+    <td>${r.status ? chip(r.status) : '<span class="muted">—</span>'}</td><td>${r.grade ? `<span class="chip brand">${esc(r.grade)}</span>` : ""}</td><td>${esc(r.remark)}</td></tr>`).join("")}</tbody></table>` : empty("📋", "Записей пока нет")}</div>`;
   }
   $("#view").innerHTML = html;
 }
@@ -59,4 +65,4 @@ handlers.addChild = async () => {
   me.studentIds.push(sid); toast("Ребёнок добавлен"); child();
 };
 
-mountApp({me, sub: "Кабинет родителя", tabs: [{id: "notes", icon: "🔔", label: "Уведомления"}, {id: "child", icon: "🧒", label: "Посещаемость"}], views: {notes, child}});
+mountApp({me, sub: "Кабинет родителя", tabs: [{id: "notes", icon: "🔔", label: "Уведомления"}, {id: "child", icon: "🧒", label: "Посещаемость и оценки"}], views: {notes, child}});
