@@ -1,3 +1,4 @@
+import { icon } from "./icons.js";
 import { auth, db, signOut, onAuthStateChanged, doc, getDoc, updatePassword } from "./firebase.js";
 
 export const $ = (s, r = document) => r.querySelector(s);
@@ -32,10 +33,12 @@ export function errMsg(e) {
 // ---------- мелкие компоненты ----------
 export const initials = n => (n || "?").trim().split(/\s+/).slice(0, 2).map(w => w[0]).join("").toUpperCase();
 export const ava = n => `<div class="ava">${esc(initials(n))}</div>`;
+export const gradeTone = g => { const n = parseInt(g, 10); return n >= 1 && n <= 3 ? "bad" : n >= 4 && n <= 7 ? "warn" : n >= 8 && n <= 10 ? "ok" : "brand"; };
+export const gradeChip = g => g ? `<span class="chip ${gradeTone(g)}">${esc(g)}</span>` : "";
 export const chip = s => `<span class="chip ${CH[s] || ""}">${ST[s] || ""}</span>`;
 export const head = (t, s = "") => `<div class="head"><h1>${esc(t)}</h1>${s ? `<p>${esc(s)}</p>` : ""}</div>`;
-export const empty = (i, t) => `<div class="empty"><div>${i}</div>${esc(t)}</div>`;
-export const stat = (ic, val, label, tone) => `<div class="stat t-${tone}"><div class="ic">${ic}</div><div><b>${val}</b><small>${label}</small></div></div>`;
+export const empty = (i, t) => `<div class="empty"><div class="eic">${icon(i, 26)}</div>${esc(t)}</div>`;
+export const stat = (ic, val, label, tone) => `<div class="stat t-${tone}"><div class="ic">${icon(ic, 20)}</div><div><b>${val}</b><small>${label}</small></div></div>`;
 
 export function toast(msg, type = "ok") {
   let box = $("#toasts"); if (!box) { box = document.createElement("div"); box.id = "toasts"; document.body.appendChild(box); }
@@ -95,10 +98,10 @@ export function guard(allowed) {
 // ---------- каркас страницы: боковое меню + разделы ----------
 export function mountApp({me, tabs, views, sub}) {
   $("#app").innerHTML = `<div class="app"><aside class="side">
-    <div class="brand"><span class="logo">SA</span><div><b>SmartAttendance</b><small>${esc(sub)}</small></div></div>
-    <nav id="nav">${tabs.map(t => `<a href="#${t.id}" data-tab="${t.id}"><i>${t.icon}</i>${t.label}</a>`).join("")}</nav>
+    <div class="brand"><span class="logo">${icon("check", 20)}</span><div><b>SmartAttendance</b><small>${esc(sub)}</small></div></div>
+    <nav id="nav">${tabs.map(t => `<a href="#${t.id}" data-tab="${t.id}"><i>${icon(t.icon, 18)}</i>${t.label}</a>`).join("")}</nav>
     <div class="user">${ava(me.fullName)}<div class="grow"><b>${esc(me.fullName)}</b><small>${ROLE[me.role]}</small></div>
-      <button class="icon-btn" title="Сменить пароль" data-act="pw">🔑</button><button class="icon-btn" title="Выйти" data-act="logout">⎋</button></div>
+      <button class="icon-btn" title="Сменить пароль" data-act="pw">${icon("key", 15)}</button><button class="icon-btn" title="Выйти" data-act="logout">${icon("logout", 15)}</button></div>
     </aside><main class="content" id="view"></main></div>`;
   async function route() {
     const id = location.hash.slice(1), t = tabs.find(x => x.id === id) || tabs[0];
