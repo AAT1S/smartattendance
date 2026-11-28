@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="css/style.css"><title>Вход — SmartAttendance</title></head>
+<body><div class="auth"><div class="auth-card">
+  <div class="brand"><span class="logo">SA</span><div><b style="font-size:17px">SmartAttendance</b><small>Посещаемость школы</small></div></div>
+  <div class="tabs"><button class="on" data-pane="in">Вход</button><button data-pane="reg">Я родитель</button></div>
+
+  <form class="pane" id="p-in">
+    <input id="lu" placeholder="Логин или email" autocomplete="username"><input id="lp" type="password" placeholder="Пароль" autocomplete="current-password">
+    <button class="btn block" type="submit">Войти</button>
+    <div class="links"><a href="#" id="forgot">Забыли пароль?</a></div>
+  </form>
+
+  <form class="pane" id="p-reg" hidden>
+    <small>Введите код, который выдала школа, и создайте свой аккаунт.</small>
+    <input id="rc" placeholder="Код от школы"><input id="rf" placeholder="Ваше ФИО"><input id="ru" placeholder="Логин (латиницей) или email" autocomplete="username">
+    <input id="rp" type="password" placeholder="Пароль (минимум 8 символов)" autocomplete="new-password">
+    <small>Совет: укажите настоящий email — так можно восстановить пароль.</small>
+    <button class="btn block" type="submit">Зарегистрироваться</button>
+  </form>
+
+  <form class="pane" id="p-setup" hidden>
+    <small>Первый запуск: создаётся главный администратор школы.</small>
+    <input id="sf" placeholder="ФИО администратора"><input id="su" placeholder="Логин (латиницей) или email" autocomplete="username">
+    <input id="sp" type="password" placeholder="Пароль (минимум 8 символов)" autocomplete="new-password">
+    <button class="btn block" type="submit">Создать администратора</button>
+  </form>
+
+  <div id="msg" class="err-msg"></div>
+  <a href="#" id="setupLink" hidden class="muted" style="font-size:13px;text-align:center">Первый запуск: создать администратора</a>
+</div></div><div id="toasts"></div>
+<script type="module" src="js/login.js"></script></body></html>
