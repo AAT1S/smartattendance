@@ -1,9 +1,10 @@
 import { db, collection, query, where, orderBy, limit, getDocs, getDoc, doc, addDoc, deleteDoc, writeBatch, serverTimestamp } from "./firebase.js";
-import { $, esc, ST, ST_RU, DAYS, todayStr, dow, fmt, byName, docs, handlers, toast, chip, ava, head, empty, confirmBox } from "./ui.js";
+import { $, $$, askText, esc, ST, ST_RU, DAYS, todayStr, dow, fmt, byName, docs, handlers, toast, chip, ava, head, empty, confirmBox } from "./ui.js";
 
-let me, lessonsCache = {}, curLesson, curDate, curStudents = [], curMarks = {}, pending = {};
+let me, lessonsCache = {}, curLesson, curDate, curStudents = [], pending = {};
+let old = {marks: {}, grades: {}, remarks: {}, topic: "", homework: ""}, draft = {grades: {}, remarks: {}, topic: "", homework: ""};
 const SEG = {P:"Был", L:"Опоздал", A:"Нет", E:"Уваж."};
-const eff = sid => pending[sid] ?? curMarks[sid];
+const eff = sid => pending[sid] ?? old.marks[sid];
 
 // ---------- уроки на сегодня ----------
 export async function todayView(user) {
@@ -24,42 +25,72 @@ export async function todayView(user) {
 handlers.openLesson = async ({id}) => {
   curLesson = lessonsCache[id]; pending = {};
   const [sts, rec] = await Promise.all([getDocs(query(collection(db, "students"), where("classId", "==", curLesson.classId))), getDoc(doc(db, "lessonRecords", `${id}_${curDate}`))]);
-  curStudents = docs(sts).sort(byName); curMarks = rec.exists() ? (rec.data().marks || {}) : {};
+  curStudents = docs(sts).sort(byName);
+  const r = rec.exists() ? rec.data() : {};
+  old = {marks: r.marks || {}, grades: r.grades || {}, remarks: r.remarks || {}, topic: r.topic || "", homework: r.homework || ""};
+  draft = {grades: {...old.grades}, remarks: {...old.remarks}, topic: old.topic, homework: old.homework};
   renderMark();
 };
+function grab() { // забираем то, что учитель уже напечатал в полях
+  $$("[data-g]").forEach(i => draft.grades[i.dataset.g] = i.value.trim());
+  $$("[data-r]").forEach(i => draft.remarks[i.dataset.r] = i.value.trim());
+  draft.topic = ($("#topic")?.value || "").trim(); draft.homework = ($("#hw")?.value || "").trim();
+}
 function renderMark() {
   const l = curLesson;
   $("#view").innerHTML = `<button class="btn ghost sm" data-act="backToday" style="margin-bottom:12px">← К урокам</button>` +
     head(`${l.className} · ${l.subject}`, `${l.start}–${l.end}${l.room ? " · каб. " + l.room : ""} · ${fmt(curDate)}`) +
-    `<div class="card flush"><div class="bar"><span id="cnt" class="muted"></span><button class="btn soft sm" data-act="allP">Отметить всех «Был»</button></div>` +
-    (curStudents.length ? curStudents.map(s => `<div class="srow">${ava(s.fullName)}<div class="nm">${esc(s.fullName)}</div><div class="seg">
-      ${Object.keys(SEG).map(k => `<button class="s-${k} ${eff(s.id) === k ? "on" : ""}" data-act="mark" data-sid="${s.id}" data-s="${k}">${SEG[k]}</button>`).join("")}</div></div>`).join("")
+    `<div class="card"><div class="form"><input id="topic" maxlength="150" placeholder="Тема урока" value="${esc(draft.topic)}"><input id="hw" maxlength="250" placeholder="Домашнее задание" value="${esc(draft.homework)}"></div></div>
+    <div class="card flush"><div class="bar"><span id="cnt" class="muted"></span><button class="btn soft sm" data-act="allP">Отметить всех «Был»</button></div>` +
+    (curStudents.length ? curStudents.map(s => `<div class="srow2"><div class="top">${ava(s.fullName)}<div class="nm">${esc(s.fullName)}</div><div class="seg">
+      ${Object.keys(SEG).map(k => `<button class="s-${k} ${eff(s.id) === k ? "on" : ""}" data-act="mark" data-sid="${s.id}" data-s="${k}">${SEG[k]}</button>`).join("")}</div></div>
+      <div class="extra"><input class="gin" data-g="${s.id}" list="gl" maxlength="12" placeholder="Оценка" value="${esc(draft.grades[s.id] || "")}">
+      <input class="rin" data-r="${s.id}" maxlength="200" placeholder="Замечание или комментарий" value="${esc(draft.remarks[s.id] || "")}">
+      <button class="icon-btn" data-act="msgParent" data-sid="${s.id}" title="Написать родителям">✉️</button></div></div>`).join("")
       : empty("👤", "В этом классе пока нет учеников")) + `</div>
-    <div class="savebar"><span class="muted">Родители получат уведомление о пропусках и опозданиях</span><button class="btn" data-act="saveAtt">Подтвердить посещаемость</button></div>`;
+    <datalist id="gl">${["5", "4", "3", "2", "зачёт", "н/з"].map(g => `<option value="${g}">`).join("")}</datalist>
+    <div class="savebar"><span class="muted">Родители получат уведомления: о пропусках, опозданиях, оценках и замечаниях</span><button class="btn" data-act="saveAtt">Сохранить и подтвердить</button></div>`;
   updCount();
 }
 function updCount() { $("#cnt").textContent = `Отмечено ${curStudents.filter(s => eff(s.id)).length} из ${curStudents.length}`; }
 handlers.mark = ({sid, s}, el) => { pending[sid] = s; [...el.parentElement.children].forEach(b => b.classList.toggle("on", b === el)); updCount(); };
-handlers.allP = () => { curStudents.forEach(s => { if (!eff(s.id)) pending[s.id] = "P"; }); renderMark(); };
+handlers.allP = () => { grab(); curStudents.forEach(s => { if (!eff(s.id)) pending[s.id] = "P"; }); renderMark(); };
 handlers.backToday = () => todayView(me);
+
+export async function writeToParents(user, sid, toUid, label) {
+  const text = await askText(`Сообщение родителям: ${label}`, {multiline: true, placeholder: "Текст сообщения", ok: "Отправить"});
+  if (!text || !text.trim()) return false;
+  await addDoc(collection(db, "students", sid, "messages"), {text: text.trim().slice(0, 500), fromUid: user.uid, fromName: user.fullName, fromRole: user.role, toUid: toUid || null, createdAt: serverTimestamp()});
+  return true;
+}
+handlers.msgParent = async ({sid}) => {
+  const st = curStudents.find(s => s.id === sid);
+  if (await writeToParents(me, sid, null, st.fullName)) toast("Сообщение отправлено родителям");
+};
+
 handlers.saveAtt = async () => {
-  const l = curLesson, key = `${l.id}_${curDate}`, marks = {...curMarks}, b = writeBatch(db);
+  grab();
+  const l = curLesson, key = `${l.id}_${curDate}`, marks = {...old.marks}, grades = {}, remarks = {}, b = writeBatch(db);
+  const lessonChanged = draft.topic !== old.topic || draft.homework !== old.homework;
   let changed = 0, notified = 0;
   for (const st of curStudents) {
-    const now = pending[st.id], old = curMarks[st.id];
-    if (!now || now === old) continue;
-    marks[st.id] = now; changed++;
-    b.set(doc(db, "students", st.id, "attendance", key), {scheduleId: l.id, date: curDate, subject: l.subject, start: l.start, status: now});
-    if (old) b.set(doc(collection(db, "auditLog")), {studentId: st.id, studentName: st.fullName, date: curDate, subject: l.subject, old, new: now, by: me.uid, byName: me.fullName, at: serverTimestamp()});
-    if ((now === "A" || now === "L") && !(old === "A" || old === "L")) {
-      notified++;
-      b.set(doc(collection(db, "students", st.id, "events")), {kind: now, date: curDate, scheduleId: l.id, createdAt: serverTimestamp(),
-        text: `${st.fullName} (${st.className}) — ${ST_RU[now]} на уроке «${l.subject}», начало ${l.start}, ${fmt(curDate)}.`});
-    }
+    const sid = st.id, now = pending[sid] ?? old.marks[sid], oldS = old.marks[sid];
+    const g = draft.grades[sid] || "", r = draft.remarks[sid] || "", og = old.grades[sid] || "", orem = old.remarks[sid] || "";
+    if (now) marks[sid] = now; if (g) grades[sid] = g; if (r) remarks[sid] = r;
+    const statusCh = !!now && now !== oldS, gradeCh = g !== og, remCh = r !== orem, has = !!(now || g || r);
+    if (!(statusCh || gradeCh || remCh || (lessonChanged && has))) continue;
+    changed++;
+    b.set(doc(db, "students", sid, "attendance", key), {scheduleId: l.id, date: curDate, subject: l.subject, start: l.start, status: now || "", grade: g, remark: r, topic: draft.topic, homework: draft.homework});
+    if (statusCh && oldS) b.set(doc(collection(db, "auditLog")), {studentId: sid, studentName: st.fullName, date: curDate, subject: l.subject, old: oldS, new: now, by: me.uid, byName: me.fullName, at: serverTimestamp()});
+    const ev = (kind, text) => { notified++; b.set(doc(collection(db, "students", sid, "events")), {kind, date: curDate, scheduleId: l.id, createdAt: serverTimestamp(), text}); };
+    if (statusCh && (now === "A" || now === "L") && !(oldS === "A" || oldS === "L"))
+      ev(now, `${st.fullName} (${st.className}) — ${ST_RU[now]} на уроке «${l.subject}», начало ${l.start}, ${fmt(curDate)}.`);
+    if (gradeCh && g) ev("G", `Оценка: ${st.fullName} — ${g} по предмету «${l.subject}», ${fmt(curDate)}.`);
+    if (remCh && r) ev("R", `Замечание от учителя (${l.subject}, ${fmt(curDate)}), ${st.fullName}: ${r}`);
   }
-  if (!changed) return toast("Нет изменений для сохранения", "warn");
+  if (!changed && !lessonChanged) return toast("Нет изменений для сохранения", "warn");
   b.set(doc(db, "lessonRecords", key), {scheduleId: l.id, date: curDate, classId: l.classId, className: l.className, subject: l.subject, start: l.start,
-    teacherId: l.teacherId, marks, markedBy: me.uid, markedAt: serverTimestamp()});
+    teacherId: l.teacherId, marks, grades, remarks, topic: draft.topic, homework: draft.homework, markedBy: me.uid, markedAt: serverTimestamp()});
   await b.commit();
   toast(`Сохранено: ${changed}. Уведомлений родителям: ${notified}`); todayView(me);
 };
