@@ -8,7 +8,7 @@ async function kid(sid) { return kids[sid] ??= (await getDoc(doc(db, "students",
 async function notes() {
   const items = [];
   for (const sid of me.studentIds) {
-    await kid(sid);
+    if (!(await kid(sid))) continue;
     const ev = await getDocs(query(collection(db, "students", sid, "events"), orderBy("createdAt", "desc"), limit(30)));
     ev.docs.forEach(d => items.push({...d.data(), sid}));
   }
@@ -35,6 +35,7 @@ async function child() {
   let html = head("Посещаемость ребёнка", "История отметок по урокам") + `<div class="card"><h3>Добавить ещё одного ребёнка</h3><div class="form"><input id="ac" placeholder="Код от школы"><button class="btn" data-act="addChild">Добавить</button></div></div>`;
   for (const sid of me.studentIds) {
     const k = await kid(sid);
+    if (!k) continue;
     const rows = docs(await getDocs(query(collection(db, "students", sid, "attendance"), orderBy("date", "desc"), limit(100))));
     const c = {P: 0, L: 0, A: 0, E: 0}; rows.forEach(r => c[r.status]++);
     html += `<div class="kid">${ava(k.fullName)}<div><b>${esc(k.fullName)}</b><div class="muted">${esc(k.className)} класс</div></div></div>
