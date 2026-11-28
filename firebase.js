@@ -6,10 +6,10 @@ import { getFirestore, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDo
 
 // ============ ВСТАВЬТЕ СЮДА НАСТРОЙКИ ВАШЕГО FIREBASE-ПРОЕКТА ============
 export const firebaseConfig = {
-  apiKey: "ВАШ_API_KEY",
-  authDomain: "ВАШ_ПРОЕКТ.firebaseapp.com",
-  projectId: "ВАШ_ПРОЕКТ",
-  appId: "ВАШ_APP_ID"
+  apiKey: "AIzaSyAEn0thxhI63X66-ZdUzAuBmxAHe8UdG4U",
+  authDomain: "smartattandence-39f51.firebaseapp.com",
+  projectId: "smartattandence-39f51",
+  appId: "1:169392706795:web:932daaef610a9891b95aae"
 };
 // ==========================================================================
 
