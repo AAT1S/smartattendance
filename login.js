@@ -2,6 +2,15 @@ import { auth, db, signInWithEmailAndPassword, createUserWithEmailAndPassword, s
 import { $, $$, toEmail, checkLogin, errMsg, HOME } from "./ui.js";
 
 let busy = false;
+async function parentCred(l, pw) { // если логин остался в Firebase после удаления профиля — используем его заново
+  try { return await createUserWithEmailAndPassword(auth, toEmail(l), pw); }
+  catch (x) {
+    if (x.code !== "auth/email-already-in-use") throw x;
+    let cred; try { cred = await signInWithEmailAndPassword(auth, toEmail(l), pw); } catch { throw x; }
+    if ((await getDoc(doc(db, "users", cred.user.uid))).exists()) { await signOut(auth); throw x; }
+    return cred;
+  }
+}
 const msg = (t, ok = false) => { const e = $("#msg"); e.textContent = t; e.className = ok ? "ok-msg" : "err-msg"; };
 function pane(p) {
   $$(".pane").forEach(x => x.hidden = x.id !== "p-" + p);
@@ -30,7 +39,7 @@ $("#p-reg").onsubmit = async e => {
     checkLogin(l);
     if (pw.length < 8) throw new Error("Пароль минимум 8 символов");
     busy = true;
-    const cred = await createUserWithEmailAndPassword(auth, toEmail(l), pw);
+    const cred = await parentCred(l, pw);
     try {
       const c = await getDoc(doc(db, "codes", code));
       if (!c.exists()) throw new Error("Код не найден или уже использован");
