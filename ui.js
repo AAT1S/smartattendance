@@ -99,10 +99,14 @@ export function guard(allowed) {
 export function mountApp({me, tabs, views, sub}) {
   $("#app").innerHTML = `<div class="app"><aside class="side">
     <div class="brand"><span class="logo">${icon("check", 20)}</span><div><b>SmartAttendance</b><small>${esc(sub)}</small></div></div>
-    <nav id="nav">${tabs.map(t => `<a href="#${t.id}" data-tab="${t.id}"><i>${icon(t.icon, 18)}</i>${t.label}</a>`).join("")}</nav>
+    <nav id="nav">${tabs.map(t => `<a href="#${t.id}" data-tab="${t.id}" title="${esc(t.label)}"><i>${icon(t.icon, 18)}</i><span class="l">${t.label}</span><span class="s">${t.short || t.label}</span></a>`).join("")}</nav>
     <div class="user">${ava(me.fullName)}<div class="grow"><b>${esc(me.fullName)}</b><small>${ROLE[me.role]}</small></div>
       <button class="icon-btn" title="Сменить пароль" data-act="pw">${icon("key", 15)}</button><button class="icon-btn" title="Выйти" data-act="logout">${icon("logout", 15)}</button></div>
     </aside><main class="content" id="view"></main></div>`;
+  // на телефоне таблицы превращаются в карточки: каждой ячейке подписываем заголовок столбца
+  const label = () => $$("#view table.tbl").forEach(t => { const hs = $$("thead th", t).map(h => h.textContent.trim());
+    $$("tbody tr", t).forEach(tr => [...tr.children].forEach((td, i) => { if (td.dataset.label === undefined) td.dataset.label = hs[i] || ""; })); });
+  new MutationObserver(label).observe($("#view"), {childList: true});
   async function route() {
     const id = location.hash.slice(1), t = tabs.find(x => x.id === id) || tabs[0];
     $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.tab === t.id));
