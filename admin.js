@@ -165,6 +165,6 @@ async function audit() {
 }
 
 mountApp({me, sub: "Администрация", tabs: [
-  {id: "summary", icon: "chart", label: "Сводка"}, {id: "structure", icon: "school", label: "Классы и ученики"}, {id: "users", icon: "users", label: "Пользователи"},
-  {id: "schedule", icon: "calendar", label: "Расписание"}, {id: "today", icon: "check", label: "Уроки сегодня"}, {id: "reasons", icon: "chat", label: "Сообщения родителей"}, {id: "audit", icon: "journal", label: "Журнал"}],
+  {id: "summary", icon: "chart", label: "Сводка"}, {id: "structure", icon: "school", label: "Классы и ученики", short: "Ученики"}, {id: "users", icon: "users", label: "Пользователи", short: "Люди"},
+  {id: "schedule", icon: "calendar", label: "Расписание"}, {id: "today", icon: "check", label: "Уроки сегодня", short: "Сегодня"}, {id: "reasons", icon: "chat", label: "Сообщения родителей", short: "Родители"}, {id: "audit", icon: "journal", label: "Журнал"}],
   views: {summary, structure, users, schedule: () => scheduleView(me), today: () => todayView(me), reasons: reasonsView, audit}});
