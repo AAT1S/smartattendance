@@ -1,6 +1,8 @@
 import { db, collection, doc, getDoc, getDocs, addDoc, updateDoc, writeBatch, query, orderBy, limit, serverTimestamp, arrayUnion } from "./firebase.js";
 import { icon } from "./icons.js";
 import { settingsView } from "./settings.js";
+import { calendarView } from "./calendar.js";
+import { supportView, watchSupport } from "./support.js";
 import { $, esc, fmt, gradeChip, docs, handlers, toast, askText, chip, ava, head, empty, stat, mountApp, guard } from "./ui.js";
 
 const me = await guard(["parent"]);
@@ -67,4 +69,5 @@ handlers.addChild = async () => {
   me.studentIds.push(sid); toast("Ребёнок добавлен"); child();
 };
 
-mountApp({me, sub: "Кабинет родителя", tabs: [{id: "notes", icon: "bell", label: "Уведомления"}, {id: "child", icon: "child", label: "Посещаемость и оценки", short: "Оценки"}], views: {notes, child, settings: () => settingsView(me)}});
+mountApp({me, sub: "Кабинет родителя", tabs: [{id: "notes", icon: "bell", label: "Уведомления"}, {id: "child", icon: "child", label: "Посещаемость и оценки", short: "Оценки"}, {id: "calendar", icon: "cal", label: "Календарь"}], views: {notes, child, calendar: () => calendarView(me), support: () => supportView(me), settings: () => settingsView(me)}});
+watchSupport(me);

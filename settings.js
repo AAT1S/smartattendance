@@ -26,6 +26,11 @@ export async function settingsView(user) {
     <div class="field"><label>Повторите новый пароль</label><input id="pw2" type="password" autocomplete="new-password"></div>
     <div class="row"><button class="btn" data-act="changePw">Сменить пароль</button>${isMail ? `<button class="btn ghost" data-act="resetSelf">Письмо для сброса на email</button>` : ""}</div></div>
 
+  ${me.role !== "admin" ? `<div class="card"><h3>${icon("headset", 16)}Поддержка</h3>
+    <div class="rowset" style="border:0"><div><b>Нужна помощь?</b><small class="muted" style="display:block">Напишите администратору — ответ придёт в этот же чат</small>
+    <span id="supNote" class="chip bad" style="margin-top:6px" ${window.__supportUnread ? "" : "hidden"}>Есть новый ответ</span></div>
+    <button class="btn" data-act="openSupport">Написать в поддержку</button></div></div>` : ""}
+
   <div class="card"><h3>${icon("logout", 16)}Сеанс</h3>
     <div class="rowset"><div><b>Выйти из аккаунта</b><small class="muted" style="display:block">Потребуется снова ввести логин и пароль</small></div><button class="btn soft" data-act="logout">Выйти</button></div></div>
 
@@ -38,6 +43,7 @@ export async function settingsView(user) {
   </div>`;
 }
 
+handlers.openSupport = () => { location.hash = "#support"; };
 handlers.theme = ({m}) => { applyTheme(m); $$(".opt").forEach(o => o.classList.toggle("on", o.dataset.m === m)); toast("Тема изменена"); };
 
 handlers.saveName = async () => {

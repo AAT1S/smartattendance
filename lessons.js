@@ -4,6 +4,7 @@ import { $, $$, askText, esc, ST, ST_RU, DAYS, todayStr, dow, fmt, byName, docs,
 
 let me, lessonsCache = {}, curLesson, curDate, curStudents = [], pending = {};
 let old = {marks: {}, grades: {}, remarks: {}, topic: "", homework: ""}, draft = {grades: {}, remarks: {}, topic: "", homework: ""};
+export function primeLessons(user, list) { me = user; curDate = todayStr(); list.forEach(x => lessonsCache[x.id] = x); }
 const SEG = {P:"Был", L:"Опоздал", A:"Нет", E:"Уваж."};
 const eff = sid => pending[sid] ?? old.marks[sid];
 

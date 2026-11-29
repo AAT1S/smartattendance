@@ -3,6 +3,8 @@ import { db, auth, firebaseConfig, initializeApp, deleteApp, getAuth, createUser
 import { icon } from "./icons.js";
 import { $, $$, esc, ROLE, ST, todayStr, dow, fmt, byName, docs, genCode, toEmail, checkLogin, handlers, toast, confirmBox, gradeChip, chip, head, empty, stat, ava, mountApp, guard } from "./ui.js";
 import { settingsView } from "./settings.js";
+import { calendarView } from "./calendar.js";
+import { supportAdmin, watchSupport } from "./support.js";
 import { todayView, scheduleView, reasonsView, writeToParents } from "./lessons.js";
 
 const me = await guard(["admin"]);
@@ -171,5 +173,6 @@ async function audit() {
 
 mountApp({me, sub: "Администрация", tabs: [
   {id: "summary", icon: "chart", label: "Сводка"}, {id: "structure", icon: "school", label: "Классы и ученики", short: "Ученики"}, {id: "users", icon: "users", label: "Пользователи", short: "Люди"},
-  {id: "schedule", icon: "calendar", label: "Расписание"}, {id: "today", icon: "check", label: "Уроки сегодня", short: "Сегодня"}, {id: "reasons", icon: "chat", label: "Сообщения родителей", short: "Родители"}, {id: "audit", icon: "journal", label: "Журнал"}],
-  views: {summary, structure, users, schedule: () => scheduleView(me), today: () => todayView(me), reasons: reasonsView, audit, settings: () => settingsView(me)}});
+  {id: "schedule", icon: "calendar", label: "Расписание"}, {id: "calendar", icon: "cal", label: "Календарь"}, {id: "support", icon: "headset", label: "Поддержка"}, {id: "reasons", icon: "chat", label: "Сообщения родителей", short: "Родители"}, {id: "audit", icon: "journal", label: "Журнал"}],
+  views: {summary, structure, users, schedule: () => scheduleView(me), today: () => todayView(me), calendar: () => calendarView(me), support: () => supportAdmin(me), reasons: reasonsView, audit, settings: () => settingsView(me)}});
+watchSupport(me);

@@ -77,6 +77,9 @@ export function confirmBox(text) {
   });
 }
 
+const cleanups = [];
+export const onLeave = f => cleanups.push(f);
+
 // ---------- обработчики кликов (data-act="имя") ----------
 export const handlers = {};
 document.addEventListener("click", async e => {
@@ -123,6 +126,7 @@ export function mountApp({me, tabs, views, sub}) {
     $$("tbody tr", t).forEach(tr => [...tr.children].forEach((td, i) => { if (td.dataset.label === undefined) td.dataset.label = hs[i] || ""; })); });
   new MutationObserver(label).observe($("#view"), {childList: true});
   async function route() {
+    cleanups.splice(0).forEach(f => { try { f(); } catch {} });
     const id = location.hash.slice(1), t = tabs.find(x => x.id === id) || (views[id] ? {id} : tabs[0]);
     $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.tab === t.id));
     $(".user")?.classList.toggle("on", t.id === "settings");
