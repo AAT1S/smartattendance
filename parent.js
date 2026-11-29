@@ -66,4 +66,4 @@ handlers.addChild = async () => {
   me.studentIds.push(sid); toast("Ребёнок добавлен"); child();
 };
 
-mountApp({me, sub: "Кабинет родителя", tabs: [{id: "notes", icon: "bell", label: "Уведомления"}, {id: "child", icon: "child", label: "Посещаемость и оценки"}], views: {notes, child}});
+mountApp({me, sub: "Кабинет родителя", tabs: [{id: "notes", icon: "bell", label: "Уведомления"}, {id: "child", icon: "child", label: "Посещаемость и оценки", short: "Оценки"}], views: {notes, child}});
