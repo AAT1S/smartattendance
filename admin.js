@@ -1,7 +1,8 @@
 import { db, auth, firebaseConfig, initializeApp, deleteApp, getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, sendPasswordResetEmail,
-  collection, doc, getDoc, getDocs, setDoc, addDoc, deleteDoc, query, where, orderBy, limit, serverTimestamp } from "./firebase.js";
+  collection, doc, getDoc, getDocs, setDoc, addDoc, updateDoc, deleteDoc, query, where, orderBy, limit, serverTimestamp } from "./firebase.js";
 import { icon } from "./icons.js";
 import { $, $$, esc, ROLE, ST, todayStr, dow, fmt, byName, docs, genCode, toEmail, checkLogin, handlers, toast, confirmBox, gradeChip, chip, head, empty, stat, ava, mountApp, guard } from "./ui.js";
+import { settingsView } from "./settings.js";
 import { todayView, scheduleView, reasonsView, writeToParents } from "./lessons.js";
 
 const me = await guard(["admin"]);
@@ -119,12 +120,12 @@ async function users() {
     <select id="tr"><option value="teacher">Учитель</option><option value="admin">Администратор</option></select><button class="btn" data-act="addStaff">Создать</button></div>
     <p class="muted" style="margin-top:8px;font-size:12.5px">Совет: указывайте настоящий email — тогда пользователь сам сможет восстановить пароль.</p></div>
     <div class="card flush scroll"><input class="search" id="uq" placeholder="Поиск по имени или логину"><table class="tbl"><thead><tr><th>ФИО</th><th>Логин</th><th>Роль</th><th>Дети</th><th></th></tr></thead><tbody>
-    ${u.map(x => `<tr data-n="${esc((x.fullName + " " + x.login).toLowerCase())}"><td><div class="row">${ava(x.fullName)}<b>${esc(x.fullName)}</b></div></td><td class="muted">${esc(x.login)}</td>
+    ${u.map(x => `<tr data-n="${esc((x.fullName + " " + x.login).toLowerCase())}"><td><div class="row">${ava(x.fullName)}<b>${esc(x.fullName)}</b>${x.active === false ? ' <span class="chip bad">Деактивирован</span>' : ""}</div></td><td class="muted">${esc(x.login)}</td>
     <td><span class="chip ${tone[x.role]}">${ROLE[x.role]}</span></td>
     <td>${(x.studentIds || []).map(id => names[id] ? `<span class="lnk" data-act="openStudent" data-sid="${id}">${esc(names[id])}</span>` : "").filter(Boolean).join(", ") || '<span class="muted">—</span>'}</td>
     <td>${x.role === "parent" && (x.studentIds || [])[0] ? `<button class="btn ghost sm" data-act="msgTo" data-sid="${x.studentIds[0]}" data-uid="${x.id}" data-name="${esc(x.fullName)}">${icon("mail", 15)} Написать</button> ` : ""}
     ${(x.login || "").includes("@") ? `<button class="btn ghost sm" data-act="resetMail" data-email="${esc(x.login)}">Сброс пароля</button> ` : ""}
-    ${x.id !== me.uid ? `<button class="btn ghost sm" data-act="delUser" data-uid="${x.id}" data-role="${x.role}" data-name="${esc(x.fullName)}">Удалить</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
+    ${x.id !== me.uid ? `<button class="btn ghost sm" data-act="toggleActive" data-uid="${x.id}" data-active="${x.active !== false}">${x.active === false ? "Активировать" : "Деактивировать"}</button> <button class="btn ghost sm" data-act="delUser" data-uid="${x.id}" data-role="${x.role}" data-name="${esc(x.fullName)}">Удалить</button>` : ""}</td></tr>`).join("")}</tbody></table></div>`;
   filterRows("#uq", "tr[data-n]");
 }
 handlers.addStaff = async () => {
@@ -148,6 +149,10 @@ handlers.addStaff = async () => {
   toast("Сотрудник создан"); users();
 };
 handlers.resetMail = async ({email}) => { await sendPasswordResetEmail(auth, email); toast("Письмо отправлено на " + email); };
+handlers.toggleActive = async ({uid, active}) => {
+  await updateDoc(doc(db, "users", uid), {active: active !== "true"});
+  toast(active === "true" ? "Пользователь деактивирован" : "Пользователь активирован"); refresh();
+};
 handlers.delUser = async ({uid, role, name}) => {
   const txt = role === "teacher" ? `Удалить учителя «${name}» и его уроки из расписания?` : `Удалить пользователя «${name}»? Доступ к сайту будет закрыт.`;
   if (!(await confirmBox(txt))) return;
@@ -167,4 +172,4 @@ async function audit() {
 mountApp({me, sub: "Администрация", tabs: [
   {id: "summary", icon: "chart", label: "Сводка"}, {id: "structure", icon: "school", label: "Классы и ученики", short: "Ученики"}, {id: "users", icon: "users", label: "Пользователи", short: "Люди"},
   {id: "schedule", icon: "calendar", label: "Расписание"}, {id: "today", icon: "check", label: "Уроки сегодня", short: "Сегодня"}, {id: "reasons", icon: "chat", label: "Сообщения родителей", short: "Родители"}, {id: "audit", icon: "journal", label: "Журнал"}],
-  views: {summary, structure, users, schedule: () => scheduleView(me), today: () => todayView(me), reasons: reasonsView, audit}});
+  views: {summary, structure, users, schedule: () => scheduleView(me), today: () => todayView(me), reasons: reasonsView, audit, settings: () => settingsView(me)}});

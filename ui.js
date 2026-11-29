@@ -1,6 +1,20 @@
 import { icon } from "./icons.js";
 import { auth, db, signOut, onAuthStateChanged, doc, getDoc, updatePassword } from "./firebase.js";
 
+// ---------- тема оформления: light | dark | auto ----------
+export const getTheme = () => { try { return localStorage.getItem("sa-theme") || "light"; } catch { return "light"; } };
+export function applyTheme(mode) {
+  if (!["light", "dark", "auto"].includes(mode)) mode = "light";
+  try { localStorage.setItem("sa-theme", mode); } catch {}
+  document.documentElement.dataset.theme = mode;
+  const dark = mode === "dark" || (mode === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
+  let m = document.querySelector('meta[name="theme-color"]');
+  if (!m) { m = document.createElement("meta"); m.name = "theme-color"; document.head.appendChild(m); }
+  m.content = dark ? "#0f1420" : "#f5f7fb";
+}
+applyTheme(getTheme());
+matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", () => { if (getTheme() === "auto") applyTheme("auto"); });
+
 export const $ = (s, r = document) => r.querySelector(s);
 export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 export const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -88,6 +102,7 @@ export function guard(allowed) {
         const s = await getDoc(doc(db, "users", u.uid));
         if (!s.exists()) { await signOut(auth); return location.replace("index.html"); }
         const me = {uid: u.uid, ...s.data()};
+        if (me.active === false) { try { sessionStorage.setItem("sa-msg", "Аккаунт деактивирован. Обратитесь к администратору."); } catch {} await signOut(auth); return location.replace("index.html"); }
         if (!allowed.includes(me.role)) return location.replace(HOME[me.role]);
         resolve(me);
       } catch (e) { document.body.innerHTML = `<div class="auth"><div class="auth-card">${esc(errMsg(e))}</div></div>`; }
@@ -100,16 +115,17 @@ export function mountApp({me, tabs, views, sub}) {
   $("#app").innerHTML = `<div class="app"><aside class="side">
     <div class="brand"><span class="logo">${icon("check", 20)}</span><div><b>SmartAttendance</b><small>${esc(sub)}</small></div></div>
     <nav id="nav">${tabs.map(t => `<a href="#${t.id}" data-tab="${t.id}" title="${esc(t.label)}"><i>${icon(t.icon, 18)}</i><span class="l">${t.label}</span><span class="s">${t.short || t.label}</span></a>`).join("")}</nav>
-    <div class="user">${ava(me.fullName)}<div class="grow"><b>${esc(me.fullName)}</b><small>${ROLE[me.role]}</small></div>
-      <button class="icon-btn" title="Сменить пароль" data-act="pw">${icon("key", 15)}</button><button class="icon-btn" title="Выйти" data-act="logout">${icon("logout", 15)}</button></div>
+    <div class="user"><a class="uinfo" href="#settings" title="Настройки">${ava(me.fullName)}<div class="grow"><b>${esc(me.fullName)}</b><small>${ROLE[me.role]}</small></div></a>
+      <a class="icon-btn" href="#settings" title="Настройки">${icon("gear", 15)}</a><button class="icon-btn" title="Выйти" data-act="logout">${icon("logout", 15)}</button></div>
     </aside><main class="content" id="view"></main></div>`;
   // на телефоне таблицы превращаются в карточки: каждой ячейке подписываем заголовок столбца
   const label = () => $$("#view table.tbl").forEach(t => { const hs = $$("thead th", t).map(h => h.textContent.trim());
     $$("tbody tr", t).forEach(tr => [...tr.children].forEach((td, i) => { if (td.dataset.label === undefined) td.dataset.label = hs[i] || ""; })); });
   new MutationObserver(label).observe($("#view"), {childList: true});
   async function route() {
-    const id = location.hash.slice(1), t = tabs.find(x => x.id === id) || tabs[0];
+    const id = location.hash.slice(1), t = tabs.find(x => x.id === id) || (views[id] ? {id} : tabs[0]);
     $$("#nav a").forEach(a => a.classList.toggle("on", a.dataset.tab === t.id));
+    $(".user")?.classList.toggle("on", t.id === "settings");
     $("#view").innerHTML = '<div class="loading">Загрузка…</div>';
     try { await views[t.id](); } catch (e) { $("#view").innerHTML = `<div class="card err">${esc(errMsg(e))}</div>`; }
     window.scrollTo(0, 0);

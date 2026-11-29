@@ -12,6 +12,8 @@ async function parentCred(l, pw) { // если логин остался в Fire
   }
 }
 const msg = (t, ok = false) => { const e = $("#msg"); e.textContent = t; e.className = ok ? "ok-msg" : "err-msg"; };
+const flash = (() => { try { const m = sessionStorage.getItem("sa-msg"); sessionStorage.removeItem("sa-msg"); return m; } catch { return null; } })();
+if (flash) msg(flash);
 function pane(p) {
   $$(".pane").forEach(x => x.hidden = x.id !== "p-" + p);
   $$(".tabs button").forEach(b => b.classList.toggle("on", b.dataset.pane === p));
@@ -73,5 +75,6 @@ onAuthStateChanged(auth, async u => {
   if (busy || !u) return;
   const s = await getDoc(doc(db, "users", u.uid));
   if (!s.exists()) { await signOut(auth); return msg("Профиль не найден. Обратитесь к администратору."); }
+  if (s.data().active === false) { await signOut(auth); return msg("Аккаунт деактивирован. Обратитесь к администратору."); }
   location.replace(HOME[s.data().role]);
 });
